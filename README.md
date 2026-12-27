@@ -2,7 +2,7 @@
 
 A custom module for webtrees 2.2.x that lets relatives and visitors contribute corrections, family information, stories, sources, media identifications and supporting documents without giving them direct GEDCOM edit access.
 
-**Current release:** `0.9.0-beta.2`
+**Current prerelease:** `0.9.0-beta.3`
 
 The beta feature set is intentionally conservative: contributions are collected for review, but the module never changes the GEDCOM or webtrees media library automatically.
 

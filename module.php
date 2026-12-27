@@ -89,7 +89,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     use ModuleMenuTrait;
     use ModuleTabTrait;
 
-    private const VERSION = '0.9.0-beta.2';
+    private const VERSION = '0.9.0-beta.3';
     private const TABLE = 'potts_family_contributions';
     private const ATTACHMENT_TABLE = 'potts_family_contribution_files';
     private const ROUTE_URL = '/tree/{tree}/family-contributions';
@@ -186,6 +186,10 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     {
         View::registerNamespace($this->name(), $this->resourcesFolder() . 'views/');
 
+        // Add contextual contribution links at the Facts-and-events tab level,
+        // rather than replacing the core fact row itself. This preserves any fact-row
+        // customisations supplied by themes/other modules and avoids replacement-order
+        // conflicts. Administrators can disable this integration.
         if ($this->showFactLinks()) {
             View::registerCustomView('::modules/personal_facts/tab', $this->name() . '::personal-facts-tab');
         }
@@ -393,6 +397,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
         if (!$this->enabled()) {
             return response(I18N::translate('Potts Family Contributions is currently disabled.'))->withStatus(404);
         }
+
         if (strtoupper($request->getMethod()) === 'POST') {
             $body = $request->getParsedBody();
             $body = is_array($body) ? $body : [];
@@ -427,6 +432,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
                 strtoupper(trim((string) ($query['return_person_xref'] ?? '')))
             );
         }
+
         if ((string) ($query['media'] ?? '') === '1') {
             return $this->mediaContributionResponse(
                 $tree,
@@ -436,6 +442,11 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
         }
 
         if ((string) ($query['suggest'] ?? '') === '1') {
+            // Older alpha versions generated correction links using the generic
+            // `xref` query parameter.  Other webtrees modules can interpret that
+            // parameter as "this page is about an individual" and inject unrelated
+            // person-context UI (for example relationship banners).  Normalise any
+            // old/cached link to our module-specific parameter before rendering.
             if (
                 isset($query['xref'])
                 && !isset($query['person_xref'])
@@ -504,12 +515,16 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
 
         $fact_id = $this->cleanSingleLine((string) ($body['fact_id'] ?? ''), 128);
         $fact_record_xref = strtoupper($this->cleanSingleLine((string) ($body['fact_record_xref'] ?? ''), 20));
+
+        // The optional selector uses a combined key so individual and family facts
+        // can coexist even when two records happen to contain the same fact ID.
         $fact_key = $this->cleanSingleLine((string) ($body['fact_key'] ?? ''), 180);
         if ($fact_key !== '' && str_contains($fact_key, '|')) {
             [$key_record_xref, $key_fact_id] = explode('|', $fact_key, 2);
             $fact_record_xref = strtoupper(trim($key_record_xref));
             $fact_id = trim($key_fact_id);
         }
+
         $fact_context = $fact_id !== '' ? $this->factContext($individual, $fact_id, $fact_record_xref) : null;
 
         $errors = [];
@@ -550,28 +565,28 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
         $record_name = trim(html_entity_decode(strip_tags($individual->fullName()), ENT_QUOTES, 'UTF-8'));
 
         $insert = [
-            'gedcom_id'        => $tree->id(),
-            'xref'             => $xref,
-            'record_name'      => mb_substr($record_name, 0, 255),
-            'category'         => $category,
-            'fact_id'          => $fact_context['id'] ?? null,
-            'fact_record_xref' => $fact_context['record_xref'] ?? null,
-            'fact_record_type' => $fact_context['record_type'] ?? null,
-            'fact_tag'         => $fact_context['tag'] ?? null,
-            'fact_label'       => $fact_context['label'] ?? null,
-            'fact_summary'     => $fact_context['summary'] ?? null,
-            'fact_snapshot'    => $fact_context['gedcom'] ?? null,
-            'message'          => $message,
-            'evidence'         => $evidence === '' ? null : $evidence,
-            'contributor_name' => $name,
-            'contributor_email'=> $email,
-            'relationship'     => $relationship === '' ? null : $relationship,
-            'contact_ok'       => $contact_ok,
-            'user_id'          => Auth::id(),
-            'status'           => 'new',
-            'admin_notes'      => null,
-            'created_at'       => $now,
-            'updated_at'       => $now,
+            'gedcom_id'         => $tree->id(),
+            'xref'              => $xref,
+            'record_name'       => mb_substr($record_name, 0, 255),
+            'category'          => $category,
+            'fact_id'           => $fact_context['id'] ?? null,
+            'fact_record_xref'  => $fact_context['record_xref'] ?? null,
+            'fact_record_type'  => $fact_context['record_type'] ?? null,
+            'fact_tag'          => $fact_context['tag'] ?? null,
+            'fact_label'        => $fact_context['label'] ?? null,
+            'fact_summary'      => $fact_context['summary'] ?? null,
+            'fact_snapshot'     => $fact_context['gedcom'] ?? null,
+            'message'           => $message,
+            'evidence'          => $evidence === '' ? null : $evidence,
+            'contributor_name'  => $name,
+            'contributor_email' => $email,
+            'relationship'      => $relationship === '' ? null : $relationship,
+            'contact_ok'        => $contact_ok,
+            'user_id'           => Auth::id(),
+            'status'            => 'new',
+            'admin_notes'       => null,
+            'created_at'        => $now,
+            'updated_at'        => $now,
         ];
         if ($this->hasTargetTypeColumn()) {
             $insert['target_type'] = 'INDI';
@@ -643,6 +658,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
         $evidence = $this->cleanText((string) ($body['evidence'] ?? ''), 5000);
         $contact_ok = isset($body['contact_ok']) ? 1 : 0;
         $fact_id = $this->cleanSingleLine((string) ($body['fact_id'] ?? ''), 128);
+
         $fact_context = $fact_id !== '' ? $this->factContextForRecord($family, $fact_id) : null;
 
         $errors = [];
@@ -683,28 +699,28 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
         $record_name = trim(html_entity_decode(strip_tags($family->fullName()), ENT_QUOTES, 'UTF-8'));
 
         $insert = [
-            'gedcom_id'        => $tree->id(),
-            'xref'             => $xref,
-            'record_name'      => mb_substr($record_name, 0, 255),
-            'category'         => $category,
-            'fact_id'          => $fact_context['id'] ?? null,
-            'fact_record_xref' => $fact_context['record_xref'] ?? $xref,
-            'fact_record_type' => $fact_context['record_type'] ?? 'FAM',
-            'fact_tag'         => $fact_context['tag'] ?? null,
-            'fact_label'       => $fact_context['label'] ?? null,
-            'fact_summary'     => $fact_context['summary'] ?? null,
-            'fact_snapshot'    => $fact_context['gedcom'] ?? null,
-            'message'          => $message,
-            'evidence'         => $evidence === '' ? null : $evidence,
-            'contributor_name' => $name,
-            'contributor_email'=> $email,
-            'relationship'     => $relationship === '' ? null : $relationship,
-            'contact_ok'       => $contact_ok,
-            'user_id'          => Auth::id(),
-            'status'           => 'new',
-            'admin_notes'      => null,
-            'created_at'       => $now,
-            'updated_at'       => $now,
+            'gedcom_id'         => $tree->id(),
+            'xref'              => $xref,
+            'record_name'       => mb_substr($record_name, 0, 255),
+            'category'          => $category,
+            'fact_id'           => $fact_context['id'] ?? null,
+            'fact_record_xref'  => $fact_context['record_xref'] ?? $xref,
+            'fact_record_type'  => $fact_context['record_type'] ?? 'FAM',
+            'fact_tag'          => $fact_context['tag'] ?? null,
+            'fact_label'        => $fact_context['label'] ?? null,
+            'fact_summary'      => $fact_context['summary'] ?? null,
+            'fact_snapshot'     => $fact_context['gedcom'] ?? null,
+            'message'           => $message,
+            'evidence'          => $evidence === '' ? null : $evidence,
+            'contributor_name'  => $name,
+            'contributor_email' => $email,
+            'relationship'      => $relationship === '' ? null : $relationship,
+            'contact_ok'        => $contact_ok,
+            'user_id'           => Auth::id(),
+            'status'            => 'new',
+            'admin_notes'       => null,
+            'created_at'        => $now,
+            'updated_at'        => $now,
         ];
         if ($this->hasTargetTypeColumn()) {
             $insert['target_type'] = 'FAM';
@@ -811,28 +827,28 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
         $record_name = trim(html_entity_decode(strip_tags($media->fullName()), ENT_QUOTES, 'UTF-8'));
 
         $insert = [
-            'gedcom_id'        => $tree->id(),
-            'xref'             => $xref,
-            'record_name'      => mb_substr($record_name, 0, 255),
-            'category'         => $category,
-            'fact_id'          => null,
-            'fact_record_xref' => $xref,
-            'fact_record_type' => 'OBJE',
-            'fact_tag'         => null,
-            'fact_label'       => null,
-            'fact_summary'     => null,
-            'fact_snapshot'    => null,
-            'message'          => $message,
-            'evidence'         => $evidence === '' ? null : $evidence,
-            'contributor_name' => $name,
-            'contributor_email'=> $email,
-            'relationship'     => $relationship === '' ? null : $relationship,
-            'contact_ok'       => $contact_ok,
-            'user_id'          => Auth::id(),
-            'status'           => 'new',
-            'admin_notes'      => null,
-            'created_at'       => $now,
-            'updated_at'       => $now,
+            'gedcom_id'         => $tree->id(),
+            'xref'              => $xref,
+            'record_name'       => mb_substr($record_name, 0, 255),
+            'category'          => $category,
+            'fact_id'           => null,
+            'fact_record_xref'  => $xref,
+            'fact_record_type'  => 'OBJE',
+            'fact_tag'          => null,
+            'fact_label'        => null,
+            'fact_summary'      => null,
+            'fact_snapshot'     => null,
+            'message'           => $message,
+            'evidence'          => $evidence === '' ? null : $evidence,
+            'contributor_name'  => $name,
+            'contributor_email' => $email,
+            'relationship'      => $relationship === '' ? null : $relationship,
+            'contact_ok'        => $contact_ok,
+            'user_id'           => Auth::id(),
+            'status'            => 'new',
+            'admin_notes'       => null,
+            'created_at'        => $now,
+            'updated_at'        => $now,
         ];
         if ($this->hasTargetTypeColumn()) {
             $insert['target_type'] = 'OBJE';
@@ -1090,6 +1106,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
                     continue;
                 }
 
+                // If the owning record was supplied, this is unambiguous.
                 if ($fact_record_xref !== '') {
                     return $context;
                 }
@@ -1097,6 +1114,8 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
                 $matches[] = $context;
             }
 
+            // Backward compatibility with alpha.4 direct-fact links, which did
+            // not send an owning record XREF. Only accept an unambiguous match.
             if (count($matches) === 1) {
                 return $matches[0];
             }
@@ -1217,6 +1236,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
         if (!$this->attachmentTableReady() || !$this->ensureAttachmentRoot()) {
             throw new \RuntimeException('Attachment storage unavailable.');
         }
+
         $directory = $this->attachmentRoot() . DIRECTORY_SEPARATOR . $tree->id() . DIRECTORY_SEPARATOR . $contribution_id;
         if (!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
             throw new \RuntimeException('Unable to create attachment directory.');
@@ -1331,31 +1351,31 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
                 $target_type = $this->targetTypeForRow($tree, $row, $xref);
                 $attachment = $this->attachmentForContribution($tree, (int) $row->contribution_id);
                 $rows[] = [
-                    'id'               => (int) $row->contribution_id,
-                    'xref'             => $xref,
-                    'target_type'      => $target_type,
-                    'target_label'     => $this->targetTypeLabel($target_type),
-                    'record_name'      => (string) ($row->record_name ?? $xref),
-                    'category'         => (string) ($row->category ?? 'other'),
-                    'category_label'   => self::CATEGORIES[(string) ($row->category ?? 'other')] ?? 'Other',
-                    'fact_id'          => (string) ($row->fact_id ?? ''),
-                    'fact_record_xref' => (string) ($row->fact_record_xref ?? ''),
-                    'fact_record_type' => (string) ($row->fact_record_type ?? ''),
-                    'fact_tag'         => (string) ($row->fact_tag ?? ''),
-                    'fact_label'       => (string) ($row->fact_label ?? ''),
-                    'fact_summary'     => (string) ($row->fact_summary ?? ''),
-                    'fact_snapshot'    => (string) ($row->fact_snapshot ?? ''),
-                    'message'          => (string) ($row->message ?? ''),
-                    'evidence'         => (string) ($row->evidence ?? ''),
-                    'contributor_name' => (string) ($row->contributor_name ?? ''),
-                    'contributor_email'=> (string) ($row->contributor_email ?? ''),
-                    'relationship'     => (string) ($row->relationship ?? ''),
-                    'contact_ok'       => (bool) ($row->contact_ok ?? false),
-                    'status'           => (string) ($row->status ?? 'new'),
-                    'admin_notes'      => (string) ($row->admin_notes ?? ''),
-                    'created_at'       => $this->formatStoredTimestamp((string) ($row->created_at ?? '')),
-                    'record_url'       => $this->targetUrl($tree, $target_type, $xref),
-                    'attachment'       => $attachment,
+                    'id'                => (int) $row->contribution_id,
+                    'xref'              => $xref,
+                    'target_type'       => $target_type,
+                    'target_label'      => $this->targetTypeLabel($target_type),
+                    'record_name'       => (string) ($row->record_name ?? $xref),
+                    'category'          => (string) ($row->category ?? 'other'),
+                    'category_label'    => self::CATEGORIES[(string) ($row->category ?? 'other')] ?? 'Other',
+                    'fact_id'            => (string) ($row->fact_id ?? ''),
+                    'fact_record_xref'   => (string) ($row->fact_record_xref ?? ''),
+                    'fact_record_type'   => (string) ($row->fact_record_type ?? ''),
+                    'fact_tag'           => (string) ($row->fact_tag ?? ''),
+                    'fact_label'         => (string) ($row->fact_label ?? ''),
+                    'fact_summary'       => (string) ($row->fact_summary ?? ''),
+                    'fact_snapshot'      => (string) ($row->fact_snapshot ?? ''),
+                    'message'           => (string) ($row->message ?? ''),
+                    'evidence'          => (string) ($row->evidence ?? ''),
+                    'contributor_name'  => (string) ($row->contributor_name ?? ''),
+                    'contributor_email' => (string) ($row->contributor_email ?? ''),
+                    'relationship'      => (string) ($row->relationship ?? ''),
+                    'contact_ok'        => (bool) ($row->contact_ok ?? false),
+                    'status'            => (string) ($row->status ?? 'new'),
+                    'admin_notes'       => (string) ($row->admin_notes ?? ''),
+                    'created_at'        => $this->formatStoredTimestamp((string) ($row->created_at ?? '')),
+                    'record_url'        => $this->targetUrl($tree, $target_type, $xref),
+                    'attachment'        => $attachment,
                 ];
             }
         }
@@ -1514,6 +1534,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
                 $email_service->send($tree_user, $contributor, $reply_to, $subject, $text, $html);
             }
         } catch (\Throwable) {
+            // Email failure must never prevent a contribution from being stored.
         }
     }
 
@@ -1590,6 +1611,8 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
             }
         }
 
+        // Infer the target from the actual GEDCOM record. This keeps alpha.11+ features
+        // compatible with installations created by earlier alphas, without ALTER TABLE.
         try {
             if (Registry::individualFactory()->make($xref, $tree) instanceof Individual) {
                 return 'INDI';
@@ -1680,6 +1703,13 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
                     $table->index('created_at');
                 });
             }
+
+            // IMPORTANT: Never ALTER an existing module table during a normal webtrees request.
+            // webtrees wraps requests in a database transaction and MySQL/MariaDB DDL can
+            // implicitly commit that transaction, causing "There is no active transaction"
+            // when webtrees later commits the request. Newer features therefore remain
+            // compatible with the existing alpha schema and only use optional columns when
+            // they already exist.
 
             if (!DB::schema()->hasTable(self::ATTACHMENT_TABLE)) {
                 DB::schema()->create(self::ATTACHMENT_TABLE, static function (Blueprint $table): void {
