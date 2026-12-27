@@ -1,0 +1,21 @@
+{
+  "name": "pottsnet/potts-family-contributions",
+  "description": "Receive family history contributions without granting direct GEDCOM editing access.",
+  "type": "webtrees-module",
+  "license": "GPL-3.0-or-later",
+  "authors": [
+    {
+      "name": "Jason Potts"
+    }
+  ],
+  "homepage": "https://github.com/PottsNet/potts-family-contributions",
+  "support": {
+    "issues": "https://github.com/PottsNet/potts-family-contributions/issues"
+  },
+  "require": {
+    "php": ">=8.3"
+  },
+  "conflict": {
+    "fisharebest/webtrees": "<2.2 || >=2.3"
+  }
+}
