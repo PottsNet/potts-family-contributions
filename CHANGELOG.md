@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0-beta.3
+
+- Integrates correction links at the Facts and events tab rather than replacing the normal fact renderer.
+- Uses the owning record XREF to resolve individual and family facts safely, rejecting ambiguous old URLs.
+- Normalises module-specific query parameters; removes the unused legacy fact override.
+- Compared the tab integration against webtrees 2.2.7 and included the full GPL licence.
+
 ## 0.9.0-beta.2
 
 - Added the stable `menu-contributions` CSS class to the manager Contributions menu item.

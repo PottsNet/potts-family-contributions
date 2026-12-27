@@ -89,7 +89,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     use ModuleMenuTrait;
     use ModuleTabTrait;
 
-    private const VERSION = '0.9.0-beta.2';
+    private const VERSION = '0.9.0-beta.3';
     private const TABLE = 'potts_family_contributions';
     private const ATTACHMENT_TABLE = 'potts_family_contribution_files';
     private const ROUTE_URL = '/tree/{tree}/family-contributions';
