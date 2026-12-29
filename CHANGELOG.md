@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0-beta.4
+
+- Fix fresh installations on MySQL/MariaDB by creating missing module tables on a separate database connection, without ending the active webtrees request transaction.
+- Verify real webtrees 2.2.7 and 2.2.8 with SQLite and webtrees 2.2.8 with MariaDB 10.11.
+- Exercise guest and member access controls, tree-specific manager review, private target rejection and protected attachment downloads.
+- No changes to existing contribution tables, records or attachment storage are required.
+
 ## 0.9.0-beta.3
 
 - Integrates correction links at the Facts and events tab rather than replacing the normal fact renderer.

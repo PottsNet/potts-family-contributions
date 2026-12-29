@@ -1,3 +1,7 @@
-# Potts Family Contributions 0.9.0-beta.3
+# Potts Family Contributions 0.9.0-beta.4
 
-Beta maintenance release incorporating the live fact-context and contribution link improvements. The normal webtrees fact renderer is retained, fact ownership disambiguates individual and family events, and the obsolete copied fact-row view has been removed. Test submission, review and access controls on webtrees 2.2.7 before promoting to stable.
+This beta fixes first-install database handling on MySQL and MariaDB. Missing tables are created without interrupting webtrees' database transaction, while existing tables and contributions are retained.
+
+Verified using official webtrees 2.2.7 and 2.2.8 with SQLite and webtrees 2.2.8 with MariaDB 10.11. Browser tests cover submission, invalid attachment rejection, private target rejection, guest and member review denial, cross-tree isolation and manager-only attachment download and review.
+
+Before enabling attachments on a new installation, ensure the web server blocks direct HTTP access to the standard webtrees data directory. This remains a beta while further installation and feature testing continues.
