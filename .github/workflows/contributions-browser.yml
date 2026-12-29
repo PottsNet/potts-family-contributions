@@ -6,7 +6,7 @@ on:
       - 'module.php'
       - 'resources/**'
       - 'tests/browser/**'
-      - '.github/workflows/contribution-browser.yml'
+      - '.github/workflows/contributions-browser.yml'
   workflow_dispatch:
 
 permissions:
@@ -18,14 +18,36 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        webtrees: ['2.2.7', '2.2.8']
+        include:
+          - webtrees: '2.2.7'
+            database: sqlite
+          - webtrees: '2.2.8'
+            database: sqlite
+          - webtrees: '2.2.8'
+            database: mysql
+    name: browser (${{ matrix.webtrees }}, ${{ matrix.database }})
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-only-root-password
+          MARIADB_DATABASE: contributions_fixture
+          MARIADB_USER: fixture
+          MARIADB_PASSWORD: fixture-only-db-password
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_sqlite, sqlite3, fileinfo, intl, mbstring, gd, zip, curl, dom, xml, iconv
+          extensions: pdo_sqlite, sqlite3, pdo_mysql, mysqli, fileinfo, intl, mbstring, gd, zip, curl, dom, xml, iconv
           coverage: none
       - uses: actions/setup-node@v4
         with:
@@ -50,6 +72,9 @@ jobs:
           cp -R resources "$MOD/"
           echo "WT_TEST_ROOT=$WT" >> "$GITHUB_ENV"
       - name: Exercise submission, review and protected attachment downloads
+        env:
+          WT_TEST_DB: ${{ matrix.database }}
+          WT_TEST_DB_PASSWORD: fixture-only-db-password
         shell: bash
         run: |
           set -euo pipefail
