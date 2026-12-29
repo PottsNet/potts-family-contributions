@@ -1,0 +1,66 @@
+name: Family Contributions real webtrees verification
+
+on:
+  pull_request:
+    paths:
+      - 'module.php'
+      - 'resources/**'
+      - 'tests/browser/**'
+      - '.github/workflows/contribution-browser.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        webtrees: ['2.2.7', '2.2.8']
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, fileinfo, intl, mbstring, gd, zip, curl, dom, xml, iconv
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: PHP syntax
+        run: find module.php resources -type f \( -name '*.php' -o -name '*.phtml' \) -exec php -l {} \;
+      - name: Install browser and official webtrees
+        env:
+          WEBTREES_VERSION: ${{ matrix.webtrees }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.57.0
+          npx playwright install --with-deps chromium
+          mkdir -p "$RUNNER_TEMP/contribution-browser"
+          curl --fail --show-error --silent --location --retry 3 "https://github.com/fisharebest/webtrees/releases/download/$WEBTREES_VERSION/webtrees-$WEBTREES_VERSION.zip" -o "$RUNNER_TEMP/contribution-browser/webtrees.zip"
+          unzip -q "$RUNNER_TEMP/contribution-browser/webtrees.zip" -d "$RUNNER_TEMP/contribution-browser"
+          WT="$RUNNER_TEMP/contribution-browser/webtrees"
+          MOD="$WT/modules_v4/potts_family_contributions"
+          mkdir -p "$MOD"
+          cp module.php "$MOD/"
+          cp -R resources "$MOD/"
+          echo "WT_TEST_ROOT=$WT" >> "$GITHUB_ENV"
+      - name: Exercise submission, review and protected attachment downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -S 127.0.0.1:8793 -t "$RUNNER_TEMP/contribution-browser" > "$RUNNER_TEMP/contribution-server.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..15}; do
+            if curl -fsS 'http://127.0.0.1:8793/webtrees/index.php' >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/browser/contributions-smoke.mjs
+      - name: Show synthetic server errors on failure
+        if: failure()
+        run: tail -n 100 "$RUNNER_TEMP/contribution-server.log" || true
