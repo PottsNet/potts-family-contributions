@@ -44,7 +44,12 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
 async function openForm(p){
  const response=await p.goto(individual,{waitUntil:'domcontentloaded'});
  assert.ok(response?.ok(),'Individual page failed: '+response?.status());
- await p.locator('#pfc-message').waitFor({state:'attached',timeout:30000});
+ try {
+   await p.locator('#pfc-message').waitFor({state:'attached',timeout:30000});
+ } catch (error) {
+   console.error('Synthetic individual page diagnostic:',(await p.locator('body').innerText()).slice(0,4000));
+   throw error;
+ }
  if(!(await p.locator('#pfc-message').isVisible())){
    const tab=p.getByText('Contribute',{exact:true}).filter({visible:true}).first();
    console.log('Available fixture tabs:',await p.locator('[role=tab], .nav-link').allTextContents());
