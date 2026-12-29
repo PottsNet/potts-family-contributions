@@ -28,7 +28,12 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
 async function openForm(p){
  const response=await p.goto(individual,{waitUntil:'domcontentloaded'});
  assert.ok(response?.ok(),'Individual page failed: '+response?.status());
- await p.locator('a').filter({hasText:/^Contribute$/}).first().click();
+ await p.locator('#pfc-message').waitFor({state:'attached',timeout:30000});
+ if(!(await p.locator('#pfc-message').isVisible())){
+   const tab=p.getByText('Contribute',{exact:true}).filter({visible:true}).first();
+   console.log('Available fixture tabs:',await p.locator('[role=tab], .nav-link').allTextContents());
+   await tab.click();
+ }
  await p.locator('#pfc-message').waitFor({state:'visible',timeout:30000});
 }
 try{
