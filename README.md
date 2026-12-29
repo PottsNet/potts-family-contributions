@@ -2,7 +2,7 @@
 
 A custom module for webtrees 2.2.x that lets relatives and visitors contribute corrections, family information, stories, sources, media identifications and supporting documents without giving them direct GEDCOM edit access.
 
-**Current prerelease:** `0.9.0-beta.3`
+**Current prerelease:** `0.9.0-beta.4`
 
 The beta feature set is intentionally conservative: contributions are collected for review, but the module never changes the GEDCOM or webtrees media library automatically.
 
@@ -94,7 +94,7 @@ Files are given random stored names and kept under:
 
 `data/potts-family-contributions/attachments/`
 
-They are not added to the webtrees media library automatically and can only be downloaded through a manager-authorised module route.
+They are not added to the webtrees media library automatically. Downloads through the module require tree-manager access. As with the standard webtrees data directory, direct web-server access to `data/` must be blocked (including this attachment directory); verify this when using a non-Apache server or custom hosting configuration.
 
 ## Installation
 
@@ -126,7 +126,7 @@ Administrators can independently control:
 
 ## Compatibility
 
-The beta targets **webtrees 2.2.x** and has been developed against webtrees 2.2.6.
+The beta targets **webtrees 2.2.x**. Automated real-application browser tests cover webtrees 2.2.7 and 2.2.8 on SQLite, and webtrees 2.2.8 on MariaDB 10.11. They exercise first-install schema creation, contribution submission, attachment validation, private target rejection, guest/member access denial and tree-specific manager review.
 
 It uses webtrees custom views for the individual Facts and events, Families and Media tabs plus standalone family and media pages. The customised views continue to call webtrees’ normal fact, family and media components so standard editing controls and theme styling are retained.
 
