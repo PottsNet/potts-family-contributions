@@ -32,6 +32,7 @@ use Fisharebest\Webtrees\Module\ModuleTabInterface;
 use Fisharebest\Webtrees\Module\ModuleTabTrait;
 use Fisharebest\Webtrees\Services\EmailService;
 use Fisharebest\Webtrees\Services\MessageService;
+use Illuminate\Database\Capsule\Manager as DatabaseManager;
 use Illuminate\Database\Schema\Blueprint;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -1671,8 +1672,25 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     private function ensureSchema(): bool
     {
         try {
-            if (!DB::schema()->hasTable(self::TABLE)) {
-                DB::schema()->create(self::TABLE, static function (Blueprint $table): void {
+            $schema = DB::schema();
+            if ($schema->hasTable(self::TABLE) && $schema->hasTable(self::ATTACHMENT_TABLE)) {
+                return true;
+            }
+
+            // MySQL and MariaDB implicitly commit their connection on DDL.
+            // Use a separate connection for first-install schema creation so
+            // the webtrees request transaction is left intact. Keep SQLite on
+            // the existing connection (including in-memory databases).
+            $schema_connection = null;
+            if (in_array(DB::driverName(), ['mysql', 'mariadb'], true)) {
+                $schema_database = new DatabaseManager();
+                $schema_database->addConnection(DB::connection()->getConfig());
+                $schema_connection = $schema_database->getConnection();
+                $schema = $schema_connection->getSchemaBuilder();
+            }
+
+            if (!$schema->hasTable(self::TABLE)) {
+                $schema->create(self::TABLE, static function (Blueprint $table): void {
                     $table->integer('contribution_id', true);
                     $table->integer('gedcom_id');
                     $table->string('xref', 20);
@@ -1711,8 +1729,8 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
             // compatible with the existing alpha schema and only use optional columns when
             // they already exist.
 
-            if (!DB::schema()->hasTable(self::ATTACHMENT_TABLE)) {
-                DB::schema()->create(self::ATTACHMENT_TABLE, static function (Blueprint $table): void {
+            if (!$schema->hasTable(self::ATTACHMENT_TABLE)) {
+                $schema->create(self::ATTACHMENT_TABLE, static function (Blueprint $table): void {
                     $table->integer('attachment_id', true);
                     $table->integer('contribution_id');
                     $table->integer('gedcom_id');
@@ -1730,6 +1748,10 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
             return true;
         } catch (\Throwable) {
             return false;
+        } finally {
+            if (isset($schema_connection)) {
+                $schema_connection->disconnect();
+            }
         }
     }
 
