@@ -25,6 +25,10 @@ jobs:
             database: sqlite
           - webtrees: '2.2.8'
             database: mysql
+          - webtrees: '2.2.9'
+            database: sqlite
+          - webtrees: '2.2.9'
+            database: mysql
     name: browser (${{ matrix.webtrees }}, ${{ matrix.database }})
     services:
       mariadb:
