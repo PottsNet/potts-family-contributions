@@ -42,3 +42,19 @@ $view = file_get_contents(dirname(__DIR__) . '/resources/views/personal-facts-ta
 same(str_contains($view, "view('fact', ['fact' => \$fact, 'record' => \$individual])"), true, 'Retain normal webtrees renderer');
 same(is_file(dirname(__DIR__) . '/resources/views/fact.phtml'), false, 'Obsolete override removed');
 echo "Contribution fact context regression tests passed\n";
+
+// Notices and acknowledgements may not accept record details or unverified names.
+$notice = new ReflectionMethod($module, 'managerNotification');
+$ack = new ReflectionMethod($module, 'contributorAcknowledgement');
+$send = new ReflectionMethod($module, 'sendSubmissionNotifications');
+same($notice->getNumberOfParameters(), 2, 'Notice accepts only the reference and review URL');
+same($ack->getNumberOfParameters(), 1, 'Acknowledgement accepts only the reference');
+same($send->getNumberOfParameters(), 3, 'Email delivery accepts only tree, reference and destination');
+[$text, $html] = $notice->invoke($module, 123, 'https://example.invalid/review?manage=1&other="<test>"');
+same(str_contains($text, 'contribution #123'), true, 'Manager notice contains a reference');
+same(str_contains($html, '&amp;other=&quot;&lt;test&gt;&quot;'), true, 'Review URL is HTML escaped');
+[$text, $html] = $ack->invoke($module, 123);
+same(str_contains($text, 'Contribution reference: #123'), true, 'Generic text acknowledgement contains reference');
+same(str_contains($html, '#123'), true, 'Generic HTML acknowledgement contains reference');
+same(str_contains($text . $html, 'information about'), false, 'Acknowledgement contains no record name');
+echo "Privacy-safe notification regression checks passed\n";

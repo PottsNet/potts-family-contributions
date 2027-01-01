@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 (2027-01-01)
+
+- First regular release of the tested 0.9 series for webtrees 2.2.x.
+- Generic notification emails keep record identities, submitted text, contributor details and attachment filenames inside the manager-only review inbox.
+- Acknowledgements and attachment uploads default to disabled unless explicitly enabled; previously saved preferences are retained. Verify web-server data-directory protection before enabling attachments.
+- Retain existing contributions, attachments, settings and schema. No automatic GEDCOM or media changes.
+
 ## 0.9.0-beta.4
 
 - Fix fresh installations on MySQL/MariaDB by creating missing module tables on a separate database connection, without ending the active webtrees request transaction.
