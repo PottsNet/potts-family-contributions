@@ -93,7 +93,7 @@
                 </div>
 
                 <div class="alert alert-light border small mb-0">
-                    Allowed files: PDF, JPG, PNG and WEBP. Attachments are stored privately outside the module folder and are never added to webtrees media automatically.<br>
+                    Before enabling uploads, verify direct web access to the webtrees data directory is blocked. Allowed files: PDF, JPG, PNG and WEBP. Attachments are stored privately outside the module folder and are never added to webtrees media automatically.<br>
                     <span class="text-muted">Storage folder:</span> <code><?= e($attachment_root) ?></code>
                 </div>
             </div>
@@ -104,12 +104,12 @@
             <div class="card-body">
                 <div class="form-check mb-3">
                     <input class="form-check-input" type="checkbox" id="pfc-notify" name="notify_managers" value="1" <?= $notify_managers ? 'checked' : '' ?>>
-                    <label class="form-check-label" for="pfc-notify">Email the tree contact and support users when a contribution is received</label>
+                    <label class="form-check-label" for="pfc-notify">Email the tree contact and support users a generic alert when a contribution is received</label>
                 </div>
 
                 <div class="form-check mb-2">
                     <input class="form-check-input" type="checkbox" id="pfc-ack" name="acknowledge_contributors" value="1" <?= $acknowledge_contributors ? 'checked' : '' ?>>
-                    <label class="form-check-label" for="pfc-ack">Email the contributor an acknowledgement</label>
+                    <label class="form-check-label" for="pfc-ack">Email the contributor a generic acknowledgement (no record details)</label>
                 </div>
 
                 <div class="form-text">Email uses the SMTP or sendmail configuration already set in webtrees. Email failure never prevents a contribution from being stored.</div>

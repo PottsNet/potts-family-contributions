@@ -100,7 +100,7 @@ try{
      db('INSERT INTO wt_module_privacy (gedcom_id,interface,module_name,access_level) VALUES (?,?,?,?)',[id,full,moduleName,2]);
    }
  }
- for(const [name,value] of [['notify_managers','0'],['acknowledge_contributors','0'],['allow_guests','1'],['allow_attachments','1']])setOption(name,value);
+ for(const [name,value] of [['notify_managers','0'],['acknowledge_contributors','0'],['allow_guests','1']])setOption(name,value);
  addUser('fixture-other-manager',{'contribution-fixture':'access','other-fixture':'admin'});
  addUser('fixture-tree-manager',{'contribution-fixture':'admin'});
  // Guarantee that the first enabled HTTP request exercises fresh schema creation.
@@ -109,6 +109,10 @@ try{
  db('DROP TABLE IF EXISTS wt_potts_family_contributions');
  db('UPDATE wt_module SET status=? WHERE module_name=?',['enabled',moduleName]);
  guest=await context();const gp=await guest.newPage();
+ await openForm(gp);
+ // A fresh installation requires an explicit attachment opt-in.
+ assert.equal(await gp.locator('#pfc-attachment').count(),0,'Attachment input must be disabled by default');
+ setOption('allow_attachments','1');
  await openForm(gp);
  await gp.locator('#pfc-name').fill('Synthetic Contributor');
  await gp.locator('#pfc-email').fill('contributor@example.invalid');

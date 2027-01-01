@@ -2,9 +2,9 @@
 
 A custom module for webtrees 2.2.x that lets relatives and visitors contribute corrections, family information, stories, sources, media identifications and supporting documents without giving them direct GEDCOM edit access.
 
-**Current prerelease:** `0.9.0-beta.4`
+**Current regular release:** `0.9.0`
 
-The beta feature set is intentionally conservative: contributions are collected for review, but the module never changes the GEDCOM or webtrees media library automatically.
+The feature set is intentionally conservative: contributions are collected for review, but the module never changes the GEDCOM or webtrees media library automatically.
 
 ## What visitors can contribute
 
@@ -77,9 +77,11 @@ The module can optionally:
 - notify the tree’s configured contact and support users when a contribution is received
 - send the contributor an acknowledgement with a contribution reference number
 
-Email uses the SMTP or sendmail settings already configured in webtrees. Email failure does not prevent the contribution from being stored.
+Email alerts contain only the contribution reference and a link to the manager-only inbox. Acknowledgements are generic because the submitted email address is unverified; they are disabled by default until enabled in settings. Record names, submitted messages, private facts, attachment filenames and contributor details stay in the review inbox. Email uses the SMTP or sendmail settings already configured in webtrees. Email failure does not prevent the contribution from being stored.
 
 ## Attachment security
+
+Attachments are disabled by default; enable them in module settings only once you have verified that the web server blocks direct access to the webtrees data directory. Previously saved attachment preferences are retained.
 
 Attachments are validated using their actual MIME type rather than trusting the filename extension.
 
@@ -103,13 +105,13 @@ They are not added to the webtrees media library automatically. Downloads throug
 3. Enable **Potts Family Contributions**.
 4. Open the module settings and choose who may contribute and where contribution links should appear.
 
-## Upgrading from an alpha
+## Upgrading from an alpha or beta
 
-Replace the existing `modules_v4/potts_family_contributions/` folder with the beta version.
+Replace the existing `modules_v4/potts_family_contributions/` folder with the new version.
 
 Do **not** delete the contribution database tables or attachment folder. Existing contributions, attachments and settings are retained.
 
-The module deliberately does not run `ALTER TABLE` operations on an existing contribution table during normal webtrees requests. This avoids the MySQL/MariaDB implicit-commit problem that affected alpha.11. The beta remains compatible with the known-good alpha.12/alpha.13 schema used during testing.
+The module deliberately does not run `ALTER TABLE` operations on an existing contribution table during normal webtrees requests. This avoids the MySQL/MariaDB implicit-commit problem that affected alpha.11. The regular release remains compatible with the known-good alpha.12/alpha.13 schema used during testing.
 
 ## Settings
 
@@ -126,7 +128,7 @@ Administrators can independently control:
 
 ## Compatibility
 
-The beta targets **webtrees 2.2.x**. Automated real-application browser tests cover webtrees 2.2.7 and 2.2.8 on SQLite, and webtrees 2.2.8 on MariaDB 10.11. They exercise first-install schema creation, contribution submission, attachment validation, private target rejection, guest/member access denial and tree-specific manager review.
+The module targets **webtrees 2.2.x**. Automated real-application browser tests cover webtrees 2.2.7 and 2.2.8 on SQLite, and webtrees 2.2.8 on MariaDB 10.11. They exercise first-install schema creation, contribution submission, attachment validation, private target rejection, guest/member access denial and tree-specific manager review.
 
 It uses webtrees custom views for the individual Facts and events, Families and Media tabs plus standalone family and media pages. The customised views continue to call webtrees’ normal fact, family and media components so standard editing controls and theme styling are retained.
 

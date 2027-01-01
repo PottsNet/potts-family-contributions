@@ -90,7 +90,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     use ModuleMenuTrait;
     use ModuleTabTrait;
 
-    private const VERSION = '0.9.0-beta.4';
+    private const VERSION = '0.9.0';
     private const TABLE = 'potts_family_contributions';
     private const ATTACHMENT_TABLE = 'potts_family_contribution_files';
     private const ROUTE_URL = '/tree/{tree}/family-contributions';
@@ -233,7 +233,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
 
     private function allowAttachments(): bool
     {
-        return $this->getPreference('allow_attachments', '1') === '1';
+        return $this->getPreference('allow_attachments', '0') === '1';
     }
 
     private function notifyManagers(): bool
@@ -243,7 +243,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
 
     private function acknowledgeContributors(): bool
     {
-        return $this->getPreference('acknowledge_contributors', '1') === '1';
+        return $this->getPreference('acknowledge_contributors', '0') === '1';
     }
 
     private function showFactLinks(): bool
@@ -603,20 +603,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
             }
         }
 
-        $this->sendSubmissionNotifications(
-            tree: $tree,
-            contribution_id: $contribution_id,
-            record_name: $record_name !== '' ? $record_name : $xref,
-            record_type_label: 'Person',
-            category: self::CATEGORIES[$category] ?? 'Other',
-            fact_summary: is_array($fact_context) ? (string) ($fact_context['summary'] ?? '') : '',
-            contributor_name: $name,
-            contributor_email: $email,
-            relationship: $relationship,
-            message: $message,
-            evidence: $evidence,
-            attachment_name: $attachment_name,
-        );
+        $this->sendSubmissionNotifications($tree, $contribution_id, $email);
 
         FlashMessages::addMessage(I18N::translate('Thank you. Your contribution about %s has been received for review.', $record_name !== '' ? $record_name : $xref), 'success');
 
@@ -737,20 +724,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
             }
         }
 
-        $this->sendSubmissionNotifications(
-            tree: $tree,
-            contribution_id: $contribution_id,
-            record_name: $record_name !== '' ? $record_name : $xref,
-            record_type_label: 'Family',
-            category: self::CATEGORIES[$category] ?? 'Other',
-            fact_summary: is_array($fact_context) ? (string) ($fact_context['summary'] ?? '') : '',
-            contributor_name: $name,
-            contributor_email: $email,
-            relationship: $relationship,
-            message: $message,
-            evidence: $evidence,
-            attachment_name: $attachment_name,
-        );
+        $this->sendSubmissionNotifications($tree, $contribution_id, $email);
 
         FlashMessages::addMessage(I18N::translate('Thank you. Your contribution about %s has been received for review.', $record_name !== '' ? $record_name : $xref), 'success');
 
@@ -865,20 +839,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
             }
         }
 
-        $this->sendSubmissionNotifications(
-            tree: $tree,
-            contribution_id: $contribution_id,
-            record_name: $record_name !== '' ? $record_name : $xref,
-            record_type_label: 'Media',
-            category: self::CATEGORIES[$category] ?? 'Other',
-            fact_summary: '',
-            contributor_name: $name,
-            contributor_email: $email,
-            relationship: $relationship,
-            message: $message,
-            evidence: $evidence,
-            attachment_name: $attachment_name,
-        );
+        $this->sendSubmissionNotifications($tree, $contribution_id, $email);
 
         FlashMessages::addMessage(I18N::translate('Thank you. Your contribution about %s has been received for review.', $record_name !== '' ? $record_name : $xref), 'success');
 
@@ -1462,77 +1423,56 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
             ->withHeader('Cache-Control', 'private, no-store');
     }
 
-    private function sendSubmissionNotifications(
-        Tree $tree,
-        int $contribution_id,
-        string $record_name,
-        string $record_type_label,
-        string $category,
-        string $fact_summary,
-        string $contributor_name,
-        string $contributor_email,
-        string $relationship,
-        string $message,
-        string $evidence,
-        string $attachment_name,
-    ): void {
+    /** Notification content stays generic: the manager inbox is access-controlled. */
+    private function managerNotification(int $contribution_id, string $review_url): array
+    {
+        $text = "A new family contribution has been received.\n\n"
+            . "Sign in to webtrees to review contribution #{$contribution_id}:\n{$review_url}\n";
+        $html = '<p>A new family contribution has been received.</p>'
+            . '<p><a href="' . htmlspecialchars($review_url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+            . '">Sign in to review contribution #' . $contribution_id . '</a></p>';
+        return [$text, $html];
+    }
+
+    /** The submitted email address is unverified; do not disclose any record identity. */
+    private function contributorAcknowledgement(int $contribution_id): array
+    {
+        $text = "Thank you for your family history contribution.\n\n"
+            . "Your submission has been received for review by the family tree manager.\n\n"
+            . "Contribution reference: #{$contribution_id}\n";
+        $html = '<p>Thank you for your family history contribution.</p>'
+            . '<p>Your submission has been received for review by the family tree manager.</p>'
+            . '<p><strong>Contribution reference:</strong> #' . $contribution_id . '</p>';
+        return [$text, $html];
+    }
+
+    private function sendSubmissionNotifications(Tree $tree, int $contribution_id, string $contributor_email): void
+    {
         try {
             $email_service = Registry::container()->get(EmailService::class);
             $message_service = Registry::container()->get(MessageService::class);
             $tree_user = new TreeUser($tree);
-            $contributor = new ContributionExternalUser($contributor_name, $contributor_email);
-            $review_url = route($this->routeName(), ['tree' => $tree->name()]) . '?manage=1';
+            $contacts = $message_service->validContacts($tree);
 
             if ($this->notifyManagers()) {
+                $review_url = route($this->routeName(), ['tree' => $tree->name()]) . '?manage=1';
+                [$text, $html] = $this->managerNotification($contribution_id, $review_url);
                 $seen = [];
-                foreach ($message_service->validContacts($tree) as $recipient) {
+                foreach ($contacts as $recipient) {
                     $key = strtolower($recipient->email());
                     if ($key === '' || isset($seen[$key])) {
                         continue;
                     }
                     $seen[$key] = true;
-
-                    $subject = I18N::translate('New contribution: %s', $record_name);
-                    $text = "A new family contribution has been submitted.\n\n"
-                        . "{$record_type_label}: {$record_name}\n"
-                        . "Type: {$category}\n"
-                        . ($fact_summary !== '' ? "Fact/event: {$fact_summary}\n" : '')
-                        . "Contributor: {$contributor_name} <{$contributor_email}>\n"
-                        . ($relationship !== '' ? "Relationship: {$relationship}\n" : '')
-                        . ($attachment_name !== '' ? "Attachment: {$attachment_name}\n" : '')
-                        . "\nContribution:\n{$message}\n"
-                        . ($evidence !== '' ? "\nSource or evidence:\n{$evidence}\n" : '')
-                        . "\nReview contribution:\n{$review_url}\n";
-                    $html = '<p>A new <strong>family contribution</strong> has been submitted.</p>'
-                        . '<p><strong>' . e($record_type_label) . ':</strong> ' . e($record_name) . '<br>'
-                        . '<strong>Type:</strong> ' . e($category) . '<br>'
-                        . ($fact_summary !== '' ? '<strong>Fact/event:</strong> ' . e($fact_summary) . '<br>' : '')
-                        . '<strong>Contributor:</strong> ' . e($contributor_name) . ' &lt;' . e($contributor_email) . '&gt;'
-                        . ($relationship !== '' ? '<br><strong>Relationship:</strong> ' . e($relationship) : '')
-                        . ($attachment_name !== '' ? '<br><strong>Attachment:</strong> ' . e($attachment_name) : '')
-                        . '</p>'
-                        . '<p><strong>Contribution</strong><br>' . nl2br(e($message)) . '</p>'
-                        . ($evidence !== '' ? '<p><strong>Source or evidence</strong><br>' . nl2br(e($evidence)) . '</p>' : '')
-                        . '<p><a href="' . e($review_url) . '">Review contribution #' . $contribution_id . '</a></p>';
-
-                    $email_service->send($tree_user, $recipient, $contributor, $subject, $text, $html);
+                    $email_service->send($tree_user, $recipient, $tree_user, I18N::translate('New family contribution'), $text, $html);
                 }
             }
 
             if ($this->acknowledgeContributors()) {
-                $contacts = $message_service->validContacts($tree);
+                $contributor = new ContributionExternalUser(I18N::translate('Contributor'), $contributor_email);
                 $reply_to = $contacts[0] ?? $tree_user;
-                $subject = I18N::translate('Thank you for your contribution');
-                $text = "Thank you for contributing information about {$record_name}.\n\n"
-                    . "Your contribution has been received and will be reviewed by the family tree manager before any change is made to the genealogy records.\n\n"
-                    . "Contribution reference: #{$contribution_id}\n\n"
-                    . "Thank you for helping improve the family history.\n";
-                $html = '<p>Thank you for contributing information about <strong>' . e($record_name) . '</strong>.</p>'
-                    . '<p>Your contribution has been received and will be reviewed by the family tree manager before any change is made to the genealogy records.</p>'
-                    . '<p><strong>Contribution reference:</strong> #' . $contribution_id . '</p>'
-                    . '<p>Thank you for helping improve the family history.</p>';
-
-                $email_service->send($tree_user, $contributor, $reply_to, $subject, $text, $html);
+                [$text, $html] = $this->contributorAcknowledgement($contribution_id);
+                $email_service->send($tree_user, $contributor, $reply_to, I18N::translate('Thank you for your contribution'), $text, $html);
             }
         } catch (\Throwable) {
             // Email failure must never prevent a contribution from being stored.

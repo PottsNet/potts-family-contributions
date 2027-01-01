@@ -1,7 +1,12 @@
-# Potts Family Contributions 0.9.0-beta.4
+# Potts Family Contributions 0.9.0
 
-This beta fixes first-install database handling on MySQL and MariaDB. Missing tables are created without interrupting webtrees' database transaction, while existing tables and contributions are retained.
+First regular release for webtrees 2.2.x. Visitors and relatives may submit corrections, family information, media identifications and optional evidence for a tree manager to review without direct GEDCOM editing access.
 
-Verified using official webtrees 2.2.7 and 2.2.8 with SQLite and webtrees 2.2.8 with MariaDB 10.11. Browser tests cover submission, invalid attachment rejection, private target rejection, guest and member review denial, cross-tree isolation and manager-only attachment download and review.
+- Includes the first-install MySQL/MariaDB transaction fix from beta.4.
+- Notifications are generic alerts with a manager-inbox link; acknowledgements sent to submitted email addresses do not identify any genealogy record or contribution contents.
+- Attachment uploads and contributor acknowledgements default to disabled until enabled in module settings. Previously saved choices remain in effect.
+- Existing records, reviewed contributions, attachments and settings are retained. No database schema changes or automatic genealogy/media changes.
 
-Before enabling attachments on a new installation, ensure the web server blocks direct HTTP access to the standard webtrees data directory. This remains a beta while further installation and feature testing continues.
+Compatibility: PHP 8.3+, webtrees 2.2.x. Regression suites cover official webtrees 2.2.7 and 2.2.8 with SQLite, and 2.2.8 with MariaDB 10.11. They exercise fresh installation, submission and invalid MIME rejection, hidden target denial, guest/member and cross-tree access denial, manager review and protected file download.
+
+Installation: extract the installation ZIP to `modules_v4/potts_family_contributions/`. Before enabling attachments, verify direct HTTP access to the webtrees data directory is blocked. Back up the previous module folder and preserve the data directory and contribution tables on upgrade.
